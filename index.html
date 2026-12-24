@@ -19,7 +19,16 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background
 header{background:var(--gelap);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:10px}
 header h1{font-size:21px;letter-spacing:.5px}
 header p{font-size:12px;opacity:.85;margin-top:2px}
-#btnMode{background:var(--lime);color:var(--gelap);padding:8px 12px;font-size:13px;white-space:nowrap}
+#btnKeluar{background:var(--lime);color:var(--gelap);padding:8px 12px;font-size:13px;white-space:nowrap}
+#infoPengguna{font-size:12px;opacity:.9;margin-bottom:5px;text-align:right}
+#layarMasuk{position:fixed;inset:0;background:var(--gelap);z-index:50;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto}
+#layarMasuk.buka{display:flex}
+#layarMasuk .kotak-masuk{background:var(--cream);border-radius:20px;padding:22px;width:100%;max-width:420px}
+#layarMasuk h1{font-size:24px;color:var(--gelap);text-align:center}
+#layarMasuk .sub{text-align:center;color:var(--abu);font-size:13px;margin:4px 0 16px}
+.peran-judul{font-weight:800;color:var(--gelap);margin:14px 0 2px}
+.pemisah{display:flex;align-items:center;gap:10px;color:var(--abu);font-size:12px;margin:18px 0 4px}
+.pemisah:before,.pemisah:after{content:"";flex:1;border-top:1px solid var(--garis)}
 main{max-width:760px;margin:0 auto;padding:14px}
 .card{background:var(--cream);border:1px solid var(--garis);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(11,46,33,.06)}
 .card h2{font-size:16px;margin-bottom:12px;color:var(--gelap)}
@@ -66,19 +75,20 @@ video#kamera{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;obje
 .badge.kuning{background:#fdf3e0;color:var(--kuning)}
 .badge.hijau{background:#e2f4e8;color:var(--hijau)}
 body.mode-kasir .khusus-pemilik{display:none!important}
+body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hidden}
 @media print{body>*{display:none}body{background:#fff;padding:0}#cetak{display:block!important}}
 #cetak{display:none;font-family:ui-monospace,Menlo,monospace;white-space:pre-wrap;font-size:13px;padding:10px}
 </style>
 </head>
-<body class="mode-kasir">
+<body class="mode-kasir belum-masuk">
 <header>
   <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p></div>
-  <button id="btnMode" onclick="gantiMode()">🔒 Mode Kasir</button>
+  <div><div id="infoPengguna">Belum masuk</div><button id="btnKeluar" onclick="keluar()">Keluar / Ganti Pengguna</button></div>
 </header>
 <main>
 <!-- KASIR -->
 <section id="tab-kasir" class="tab aktif">
-  <div class="omzet"><div class="kecil" style="color:#cfe3d4">Omzet hari ini</div><div class="angka" id="omzetHari">Rp0</div><div class="kecil" style="color:#cfe3d4" id="jmlTrx">0 transaksi</div></div>
+  <div class="omzet khusus-pemilik"><div class="kecil" style="color:#cfe3d4">Omzet hari ini</div><div class="angka" id="omzetHari">Rp0</div><div class="kecil" style="color:#cfe3d4" id="jmlTrx">0 transaksi</div></div>
   <div class="card"><h2>Pilih Produk</h2>
     <div class="duo">
       <button class="btn" onclick="bukaScan('jual')">📷 Scan Barcode</button>
@@ -106,7 +116,7 @@ body.mode-kasir .khusus-pemilik{display:none!important}
 
 <!-- PRODUK -->
 <section id="tab-produk" class="tab">
-  <div class="card"><h2 id="formProdukJudul">Tambah Produk</h2>
+  <div class="card khusus-pemilik"><h2 id="formProdukJudul">Tambah Produk</h2>
     <input type="hidden" id="pId">
     <label>Nama produk</label><input id="pNama" placeholder="cth: Kopi Sachet">
     <div class="duo">
@@ -163,6 +173,7 @@ body.mode-kasir .khusus-pemilik{display:none!important}
     <div class="kotak"><div class="kecil" style="color:#cfe3d4">Omzet hari ini</div><div class="angka" id="omzetHari2">Rp0</div></div>
     <div class="kotak khusus-pemilik"><div class="kecil" style="color:#cfe3d4">Laba hari ini</div><div class="angka" id="labaHari">Rp0</div></div>
   </div>
+  <div class="card khusus-pemilik" style="margin-top:14px"><h2>👥 Penjualan per Kasir Hari Ini</h2><div id="perKasir"></div></div>
   <div class="card" style="margin-top:14px"><h2>🏆 Produk Terlaris Hari Ini</h2><div id="terlaris"></div></div>
   <div class="card"><h2>⚠️ Stok Menipis (≤ 5 pcs)</h2><div id="stokMenipis"></div></div>
   <div class="card"><h2>Penjualan Hari Ini</h2><div id="riwayat"></div>
@@ -177,10 +188,20 @@ body.mode-kasir .khusus-pemilik{display:none!important}
     <label>Nomor WhatsApp toko</label><input id="sWa" inputmode="tel" placeholder="08xxxxxxxxxx">
     <div class="khusus-pemilik">
       <label>PIN pemilik (untuk membuka modal &amp; laba)</label><input id="sPin" inputmode="numeric" maxlength="8" placeholder="PIN baru">
-      <p class="kecil" style="margin-top:4px">PIN awal: 1234 — segera ganti. Mode kasir menyembunyikan harga modal dan laba.</p>
+      <p class="kecil" style="margin-top:4px">PIN awal pemilik: 1234 — segera ganti. Karyawan masuk dengan nama + PIN masing-masing dan tidak bisa melihat modal, laba, laporan, kasbon, opname, dan pengaturan.</p>
     </div>
     <button class="btn" style="margin-top:14px" onclick="simpanPengaturan()">Simpan Pengaturan</button>
     <p class="kecil" style="margin-top:10px">Semua data tersimpan di HP ini, gratis tanpa server. Scan barcode memakai kamera HP; barang tanpa barcode dipilih manual dari daftar produk.</p>
+  </div>
+  <div class="card khusus-pemilik"><h2>👥 Akun Karyawan</h2>
+    <p class="kecil">Karyawan hanya bisa memakai kasir dan melihat produk/stok. Setiap transaksi tercatat atas nama karyawan yang melayani.</p>
+    <input type="hidden" id="karId">
+    <label>Nama karyawan</label><input id="karNama" placeholder="cth: Budi">
+    <label>PIN karyawan (minimal 4 angka)</label><input id="karPin" inputmode="numeric" maxlength="8" placeholder="cth: 1111">
+    <button class="btn" style="margin-top:14px" onclick="simpanKaryawan()">Simpan Karyawan</button>
+    <button class="btn-abu" style="width:100%;margin-top:8px;display:none" id="batalEditKaryawan" onclick="resetFormKaryawan()">Batal Edit</button>
+    <div id="daftarKaryawan" style="margin-top:10px"></div>
+    <p class="kecil" id="karyawanKosong">Belum ada karyawan. Isi nama + PIN di atas lalu Simpan Karyawan, karyawan bisa langsung masuk dari layar masuk.</p>
   </div>
 </section>
 </main>
@@ -188,9 +209,9 @@ body.mode-kasir .khusus-pemilik{display:none!important}
 <nav>
   <button data-tab="kasir" class="aktif" onclick="pindahTab('kasir',this)"><span class="ikon">🛒</span>Kasir</button>
   <button data-tab="produk" onclick="pindahTab('produk',this)"><span class="ikon">📦</span>Produk</button>
-  <button data-tab="kasbon" onclick="pindahTab('kasbon',this)"><span class="ikon">📒</span>Kasbon</button>
-  <button data-tab="laporan" onclick="pindahTab('laporan',this)"><span class="ikon">📊</span>Laporan</button>
-  <button data-tab="atur" onclick="pindahTab('atur',this)"><span class="ikon">⚙️</span>Atur</button>
+  <button data-tab="kasbon" class="khusus-pemilik" onclick="pindahTab('kasbon',this)"><span class="ikon">📒</span>Kasbon</button>
+  <button data-tab="laporan" class="khusus-pemilik" onclick="pindahTab('laporan',this)"><span class="ikon">📊</span>Laporan</button>
+  <button data-tab="atur" class="khusus-pemilik" onclick="pindahTab('atur',this)"><span class="ikon">⚙️</span>Atur</button>
 </nav>
 
 <div class="modal" id="modalStruk"><div class="isi">
@@ -215,47 +236,115 @@ body.mode-kasir .khusus-pemilik{display:none!important}
   <button class="btn-abu" style="width:100%;margin-top:10px" onclick="tutupScan()">Tutup</button>
 </div></div>
 
-<div class="modal" id="modalPin"><div class="isi">
-  <h2 style="margin-bottom:10px">PIN Pemilik</h2>
-  <p class="kecil">Masukkan PIN untuk membuka harga modal dan laba.</p>
-  <input id="pinInput" type="password" inputmode="numeric" maxlength="8" placeholder="PIN" style="margin-top:10px;text-align:center;font-size:22px;letter-spacing:6px">
-  <button class="btn" style="margin-top:12px" onclick="cekPin()">Buka</button>
-  <button class="btn-abu" style="width:100%;margin-top:8px" onclick="tutupModal('modalPin')">Batal</button>
+<div id="layarMasuk"><div class="kotak-masuk">
+  <h1 id="masukNamaToko">KASIR TOKOH</h1>
+  <p class="sub">Masuk untuk mulai memakai kasir</p>
+  <div class="peran-judul">👑 Pemilik</div>
+  <label>PIN pemilik</label>
+  <input id="pinPemilik" type="password" inputmode="numeric" maxlength="8" placeholder="PIN pemilik" style="text-align:center;font-size:20px;letter-spacing:5px">
+  <button class="btn" style="margin-top:10px" onclick="masukPemilik()">Masuk sebagai Pemilik</button>
+  <div class="pemisah">atau</div>
+  <div class="peran-judul">🧑‍💼 Karyawan</div>
+  <label>Nama karyawan</label>
+  <select id="pilihKaryawan"></select>
+  <p class="kecil" id="belumAdaKaryawan" style="display:none;margin-top:6px">Belum ada akun karyawan. Masuk sebagai Pemilik dulu (PIN awal 1234), lalu tambahkan karyawan di tab Atur → Akun Karyawan.</p>
+  <label>PIN karyawan</label>
+  <input id="pinKaryawan" type="password" inputmode="numeric" maxlength="8" placeholder="PIN karyawan" style="text-align:center;font-size:20px;letter-spacing:5px">
+  <button class="btn" style="margin-top:10px" onclick="masukKaryawan()">Masuk sebagai Karyawan</button>
+  <p class="kecil" style="text-align:center;margin-top:14px">PIN awal pemilik: <b>1234</b> — segera ganti di Pengaturan.</p>
 </div></div>
 <div id="cetak"></div>
 
 <script>
 "use strict";
-const K={atur:"kasirtokoh_atur",produk:"kasirtokoh_produk",trx:"kasirtokoh_trx",kasbon:"kasirtokoh_kasbon"};
+const K={atur:"kasirtokoh_atur",produk:"kasirtokoh_produk",trx:"kasirtokoh_trx",kasbon:"kasirtokoh_kasbon",karyawan:"kasirtokoh_karyawan"};
 let atur=JSON.parse(localStorage.getItem(K.atur)||"{}");
 atur={nama:atur.nama||"KASIR TOKOH",alamat:atur.alamat||"",wa:atur.wa||"",pin:atur.pin||"1234"};
 let produk=JSON.parse(localStorage.getItem(K.produk)||"[]");
 let trx=JSON.parse(localStorage.getItem(K.trx)||"[]");
 let kasbon=JSON.parse(localStorage.getItem(K.kasbon)||"[]");
+let karyawan=JSON.parse(localStorage.getItem(K.karyawan)||"[]");
 let keranjang={}; // "id:ecer"|"id:besar" -> qty satuan
+let pengguna=null; // {peran:"pemilik"|"karyawan", nama:"..."}
 let pemilik=false;
 const rp=n=>"Rp"+Math.round(n||0).toLocaleString("id-ID");
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function simpan(){localStorage.setItem(K.atur,JSON.stringify(atur));localStorage.setItem(K.produk,JSON.stringify(produk));localStorage.setItem(K.trx,JSON.stringify(trx));localStorage.setItem(K.kasbon,JSON.stringify(kasbon));}
-function pindahTab(n,btn){document.querySelectorAll(".tab").forEach(t=>t.classList.remove("aktif"));$("tab-"+n).classList.add("aktif");document.querySelectorAll("nav button").forEach(b=>b.classList.remove("aktif"));btn.classList.add("aktif");render();}
+function simpan(){localStorage.setItem(K.atur,JSON.stringify(atur));localStorage.setItem(K.produk,JSON.stringify(produk));localStorage.setItem(K.trx,JSON.stringify(trx));localStorage.setItem(K.kasbon,JSON.stringify(kasbon));localStorage.setItem(K.karyawan,JSON.stringify(karyawan));}
+function pindahTab(n,btn){if(!pemilik&&["kasbon","laporan","atur"].includes(n)){alert("Tab ini khusus Pemilik.");return;}document.querySelectorAll(".tab").forEach(t=>t.classList.remove("aktif"));$("tab-"+n).classList.add("aktif");document.querySelectorAll("nav button").forEach(b=>b.classList.remove("aktif"));btn.classList.add("aktif");render();}
 function tutupModal(id){$(id).classList.remove("buka");}
-/* MODE KASIR / PEMILIK */
-function gantiMode(){
-  if(pemilik){pemilik=false;terapkanMode();alert("Mode kasir aktif. Harga modal dan laba disembunyikan.");}
-  else{$("pinInput").value="";$("modalPin").classList.add("buka");setTimeout(()=>$("pinInput").focus(),100);}
+/* AKUN PEMILIK & KARYAWAN */
+function tampilkanMasuk(){
+  $("masukNamaToko").textContent=atur.nama;
+  const sel=$("pilihKaryawan"),terpilih=sel.value;
+  sel.innerHTML=karyawan.map(k=>'<option value="'+k.id+'">'+esc(k.nama)+"</option>").join("");
+  if(terpilih)sel.value=terpilih;
+  $("belumAdaKaryawan").style.display=karyawan.length?"none":"block";
+  sel.disabled=!karyawan.length;$("pinKaryawan").disabled=!karyawan.length;
+  $("pinPemilik").value="";$("pinKaryawan").value="";
+  document.body.classList.add("belum-masuk");
+  $("layarMasuk").classList.add("buka");
 }
-function cekPin(){
-  if($("pinInput").value===atur.pin){pemilik=true;tutupModal("modalPin");terapkanMode();}
-  else alert("PIN salah.");
+function setelahMasuk(){
+  pemilik=pengguna.peran==="pemilik";
+  document.body.classList.remove("belum-masuk");
+  $("layarMasuk").classList.remove("buka");
+  terapkanMode();
+  pindahTab("kasir",document.querySelector('nav button[data-tab="kasir"]'));
+}
+function masukPemilik(){
+  if($("pinPemilik").value!==atur.pin){alert("PIN pemilik salah.");return;}
+  pengguna={peran:"pemilik",nama:"Pemilik"};
+  setelahMasuk();
+}
+function masukKaryawan(){
+  const k=karyawan.find(x=>x.id==$("pilihKaryawan").value);
+  if(!k){alert("Belum ada akun karyawan. Masuk sebagai Pemilik lalu tambahkan di tab Atur.");return;}
+  if($("pinKaryawan").value!==k.pin){alert("PIN karyawan salah.");return;}
+  pengguna={peran:"karyawan",nama:k.nama};
+  setelahMasuk();
+}
+function keluar(){
+  if(Object.keys(keranjang).length&&!confirm("Keranjang belum disimpan dan akan dikosongkan. Keluar / ganti pengguna?"))return;
+  keranjang={};$("diskon").value=0;$("bayar").value="";
+  pengguna=null;pemilik=false;
+  terapkanMode();tampilkanMasuk();
 }
 function terapkanMode(){
   document.body.classList.toggle("mode-kasir",!pemilik);
-  $("btnMode").textContent=pemilik?"🔓 Pemilik":"🔒 Mode Kasir";
+  $("infoPengguna").textContent=pengguna?((pemilik?"👑 ":"🧑‍💼 ")+pengguna.nama+" ("+(pemilik?"Pemilik":"Karyawan")+")"):"Belum masuk";
   render();
 }
-function terapkanAtur(){$("judulToko").textContent=atur.nama;$("subToko").textContent=(atur.alamat||"Aplikasi kasir gratis")+(atur.wa?" • WA "+atur.wa:"");document.title=atur.nama+" — Aplikasi Kasir";$("sNama").value=atur.nama;$("sAlamat").value=atur.alamat;$("sWa").value=atur.wa;$("sPin").value="";}
+function hanyaPemilik(){if(!pemilik){alert("Fitur ini khusus Pemilik.");return false;}return true;}
+/* KELOLA KARYAWAN (khusus pemilik) */
+function simpanKaryawan(){
+  if(!hanyaPemilik())return;
+  const nama=$("karNama").value.trim(),pin=$("karPin").value.trim(),id=$("karId").value;
+  if(!nama){alert("Isi nama karyawan dulu.");return;}
+  if(pin.length<4){alert("PIN karyawan minimal 4 angka.");return;}
+  if(karyawan.some(k=>k.nama.toLowerCase()===nama.toLowerCase()&&k.id!=id)){alert("Nama karyawan "+nama+" sudah ada, pakai nama lain.");return;}
+  if(id){Object.assign(karyawan.find(x=>x.id==id),{nama,pin});}
+  else karyawan.push({id:Date.now(),nama,pin});
+  simpan();resetFormKaryawan();render();
+  alert("Karyawan "+nama+" tersimpan. Ia bisa masuk dari layar masuk dengan PIN-nya.");
+}
+function editKaryawan(id){
+  if(!hanyaPemilik())return;
+  const k=karyawan.find(x=>x.id==id);
+  $("karId").value=k.id;$("karNama").value=k.nama;$("karPin").value=k.pin;
+  $("batalEditKaryawan").style.display="block";
+  $("karNama").scrollIntoView({behavior:"smooth"});
+}
+function hapusKaryawan(id){
+  if(!hanyaPemilik())return;
+  const k=karyawan.find(x=>x.id==id);
+  if(!confirm("Hapus akun karyawan "+k.nama+"? Ia tidak bisa masuk lagi."))return;
+  karyawan=karyawan.filter(x=>x.id!=id);simpan();resetFormKaryawan();render();
+}
+function resetFormKaryawan(){$("karId").value="";$("karNama").value="";$("karPin").value="";$("batalEditKaryawan").style.display="none";}
+function terapkanAtur(){$("judulToko").textContent=atur.nama;$("subToko").textContent=(atur.alamat||"Aplikasi kasir gratis")+(atur.wa?" • WA "+atur.wa:"");document.title=atur.nama+" — Aplikasi Kasir";$("sNama").value=atur.nama;$("sAlamat").value=atur.alamat;$("sWa").value=atur.wa;$("sPin").value="";$("masukNamaToko").textContent=atur.nama;}
 function simpanPengaturan(){
+  if(!hanyaPemilik())return;
   atur.nama=$("sNama").value.trim()||"KASIR TOKOH";atur.alamat=$("sAlamat").value.trim();atur.wa=$("sWa").value.trim();
   const pinBaru=$("sPin").value.trim();
   if(pemilik&&pinBaru){if(pinBaru.length<4){alert("PIN minimal 4 angka.");return;}atur.pin=pinBaru;}
@@ -263,6 +352,7 @@ function simpanPengaturan(){
 }
 /* PRODUK */
 function simpanProduk(){
+  if(!hanyaPemilik())return;
   const nama=$("pNama").value.trim(),harga=parseFloat($("pHarga").value)||0;
   if(!nama||harga<=0){alert("Isi nama produk dan harga jual dulu.");return;}
   const satNama=$("pSatuanNama").value.trim(),satIsi=parseInt($("pSatuanIsi").value)||0,satHarga=parseFloat($("pSatuanHarga").value)||0;
@@ -275,6 +365,7 @@ function simpanProduk(){
   simpan();resetFormProduk();render();
 }
 function editProduk(id){
+  if(!hanyaPemilik())return;
   const p=produk.find(x=>x.id==id);
   $("pId").value=p.id;$("pNama").value=p.nama;$("pHarga").value=p.harga;$("pModal").value=p.modal||"";
   $("pStok").value=p.stok;$("pKategori").value=p.kategori||"";$("pBarcode").value=p.barcode||"";
@@ -284,10 +375,11 @@ function editProduk(id){
   $("formProdukJudul").textContent="Edit Produk";$("batalEdit").style.display="block";
   window.scrollTo({top:0,behavior:"smooth"});
 }
-function hapusProduk(id){if(!confirm("Hapus produk ini?"))return;produk=produk.filter(x=>x.id!=id);delete keranjang[id+":ecer"];delete keranjang[id+":besar"];simpan();render();}
+function hapusProduk(id){if(!hanyaPemilik())return;if(!confirm("Hapus produk ini?"))return;produk=produk.filter(x=>x.id!=id);delete keranjang[id+":ecer"];delete keranjang[id+":besar"];simpan();render();}
 function resetFormProduk(){["pId","pNama","pHarga","pModal","pStok","pKategori","pBarcode","pSatuanNama","pSatuanIsi","pSatuanHarga"].forEach(i=>$(i).value="");$("formProdukJudul").textContent="Tambah Produk";$("batalEdit").style.display="none";}
 /* STOK OPNAME */
 function simpanOpname(){
+  if(!hanyaPemilik())return;
   let berubah=0,selisihTotal=0;
   produk.forEach(p=>{
     const el=$("op-"+p.id);if(!el||el.value==="")return;
@@ -332,7 +424,9 @@ function buatStruk(t){
   let s=atur.nama.toUpperCase()+"\n";
   if(atur.alamat)s+=atur.alamat+"\n";
   if(atur.wa)s+="WA: "+atur.wa+"\n";
-  s+=garis+"\n"+new Date(t.waktu).toLocaleString("id-ID")+"\nNo: "+t.no+"\n"+garis+"\n";
+  s+=garis+"\n"+new Date(t.waktu).toLocaleString("id-ID")+"\nNo: "+t.no+"\n";
+  if(t.kasir)s+="Kasir: "+t.kasir+"\n";
+  s+=garis+"\n";
   t.items.forEach(i=>{s+=i.nama+"\n  "+i.qty+" "+(i.satuan||"pcs")+" x "+rp(i.harga)+" = "+rp(i.harga*i.qty)+"\n";});
   s+=garis+"\nSubtotal : "+rp(t.sub)+"\n";
   if(t.diskon>0)s+="Diskon "+t.dPersen+"% : -"+rp(t.diskon)+"\n";
@@ -344,7 +438,7 @@ function simpanTransaksi(){
   if(h.total<=0){alert("Keranjang masih kosong.");return;}
   if(h.bayar<h.total){alert("Uang bayar kurang "+rp(h.total-h.bayar));return;}
   h.baris.forEach(b=>{const p=produk.find(x=>x.id==b.id);p.stok-=b.pcs;});
-  const t={no:"TRX"+Date.now().toString().slice(-8),waktu:Date.now(),
+  const t={no:"TRX"+Date.now().toString().slice(-8),waktu:Date.now(),kasir:pengguna?pengguna.nama:"-",peran:pengguna?pengguna.peran:"-",
     items:h.baris.map(b=>({nama:b.nama,harga:b.harga,qty:b.qty,pcs:b.pcs,modal:b.modal,satuan:b.satuan})),
     sub:h.sub,dPersen:h.dPersen,diskon:h.diskon,total:h.total,bayar:h.bayar,kembali:h.kembali,laba:h.laba};
   trx.push(t);keranjang={};$("diskon").value=0;$("bayar").value="";simpan();render();
@@ -395,6 +489,7 @@ function tutupScan(){
 }
 /* KASBON */
 function simpanKasbon(){
+  if(!hanyaPemilik())return;
   const nama=$("kNama").value.trim(),jumlah=parseFloat($("kJumlah").value)||0;
   if(!nama||jumlah<=0){alert("Isi nama pelanggan dan jumlah hutang dulu.");return;}
   kasbon.push({id:Date.now(),nama,wa:$("kWa").value.trim(),jumlah,sisa:jumlah,
@@ -403,6 +498,7 @@ function simpanKasbon(){
   simpan();render();
 }
 function cicilKasbon(id){
+  if(!hanyaPemilik())return;
   const k=kasbon.find(x=>x.id==id);if(!k||k.sisa<=0)return;
   const jml=parseFloat(prompt("Cicilan dari "+k.nama+" (sisa "+rp(k.sisa)+"), bayar berapa?"))||0;
   if(jml<=0)return;
@@ -411,13 +507,14 @@ function cicilKasbon(id){
   simpan();render();
   alert(k.sisa<=0?("Kasbon "+k.nama+" LUNAS."):("Tercatat "+rp(bayar)+", sisa "+rp(k.sisa)));
 }
-function hapusKasbon(id){if(!confirm("Hapus catatan kasbon ini?"))return;kasbon=kasbon.filter(x=>x.id!=id);simpan();render();}
+function hapusKasbon(id){if(!hanyaPemilik())return;if(!confirm("Hapus catatan kasbon ini?"))return;kasbon=kasbon.filter(x=>x.id!=id);simpan();render();}
 function nomorWa(wa){
   let n=String(wa||"").replace(/\D/g,"");
   if(n.startsWith("0"))n="62"+n.slice(1);
   return n;
 }
 function tagihWa(id){
+  if(!hanyaPemilik())return;
   const k=kasbon.find(x=>x.id==id);if(!k)return;
   const n=nomorWa(k.wa);
   if(!n){alert("Nomor WhatsApp pelanggan belum diisi.");return;}
@@ -443,7 +540,7 @@ function render(){
     return '<div class="produk"><b>'+esc(p.nama)+'</b><span class="harga">'+rp(p.harga)+"</span><br><small>"+esc(p.kategori||"Umum")+" • Stok "+p.stok+" pcs"+(p.barcode?" • "+esc(p.barcode):"")+"</small>"+tombol+"</div>";
   }).join("");
   $("produkKosong").style.display=produk.length?"none":"block";
-  $("daftarProduk").innerHTML=produk.map(p=>'<div class="baris"><div><b>'+esc(p.nama)+'</b><br><small class="kecil">'+esc(p.kategori||"Umum")+" • Stok "+p.stok+" pcs"+(p.barcode?" • Barcode "+esc(p.barcode):"")+(p.satuanBesar?" • "+esc(p.satuanBesar.nama)+" isi "+p.satuanBesar.isi+" "+rp(p.satuanBesar.harga):"")+(pemilik&&p.modal?' • Modal '+rp(p.modal):"")+'</small></div><div style="text-align:right"><b>'+rp(p.harga)+'</b><br><button class="btn-abu btn-kecil" onclick="editProduk('+p.id+')">Edit</button> <button class="btn-merah btn-kecil" onclick="hapusProduk('+p.id+')">Hapus</button></div></div>').join("")||'<p class="kecil">Belum ada produk.</p>';
+  $("daftarProduk").innerHTML=produk.map(p=>'<div class="baris"><div><b>'+esc(p.nama)+'</b><br><small class="kecil">'+esc(p.kategori||"Umum")+" • Stok "+p.stok+" pcs"+(p.barcode?" • Barcode "+esc(p.barcode):"")+(p.satuanBesar?" • "+esc(p.satuanBesar.nama)+" isi "+p.satuanBesar.isi+" "+rp(p.satuanBesar.harga):"")+(pemilik&&p.modal?' • Modal '+rp(p.modal):"")+'</small></div><div style="text-align:right"><b>'+rp(p.harga)+'</b>'+(pemilik?'<br><button class="btn-abu btn-kecil" onclick="editProduk('+p.id+')">Edit</button> <button class="btn-merah btn-kecil" onclick="hapusProduk('+p.id+')">Hapus</button>':"")+'</div></div>').join("")||'<p class="kecil">Belum ada produk.</p>';
   $("opname").innerHTML=produk.map(p=>'<div class="baris"><div><b>'+esc(p.nama)+'</b><br><small class="kecil">Stok aplikasi: '+p.stok+' pcs</small></div><input id="op-'+p.id+'" type="number" inputmode="numeric" placeholder="Fisik" style="width:110px"></div>').join("")||'<p class="kecil">Belum ada produk.</p>';
   const h=hitung();
   $("keranjang").innerHTML=h.baris.map(b=>'<div class="baris"><div><b>'+esc(b.nama)+'</b><br><small class="kecil">'+rp(b.harga)+" / "+esc(b.satuan)+'</small></div><div class="qty"><button onclick="kurang(\''+b.kunci+'\')">−</button><b>'+b.qty+'</b><button onclick="tambah('+b.id+',\''+b.tipe+'\')">+</button></div><b>'+rp(b.harga*b.qty)+"</b></div>").join("");
@@ -462,7 +559,10 @@ function render(){
   $("terlaris").innerHTML=terlaris.map((x,i)=>'<div class="baris"><span>'+(i+1)+". "+esc(x[0])+"</span><b>"+x[1]+" pcs</b></div>").join("")||'<p class="kecil">Belum ada penjualan hari ini.</p>';
   const menipis=produk.filter(p=>p.stok<=5).sort((a,b)=>a.stok-b.stok);
   $("stokMenipis").innerHTML=menipis.map(p=>'<div class="baris"><span>'+esc(p.nama)+'</span><b style="color:var(--merah)">'+p.stok+" pcs</b></div>").join("")||'<p class="kecil">Stok aman, tidak ada yang menipis.</p>';
-  $("riwayat").innerHTML=trxHari.slice().reverse().map(t=>'<div class="baris"><div><b>'+t.no+'</b><br><small class="kecil">'+new Date(t.waktu).toLocaleTimeString("id-ID")+" • "+t.items.reduce((a,i)=>a+i.qty,0)+' item'+(pemilik&&t.laba!=null?" • Laba "+rp(t.laba):"")+'</small></div><div style="text-align:right"><b>'+rp(t.total)+'</b><br><button class="btn-abu btn-kecil" onclick="lihatStruk(\''+t.no+'\')">Struk</button></div></div>').join("");
+  const perKasir={};
+  trxHari.forEach(t=>{const nama=t.kasir||"Tidak tercatat";if(!perKasir[nama])perKasir[nama]={jml:0,omzet:0};perKasir[nama].jml++;perKasir[nama].omzet+=t.total;});
+  $("perKasir").innerHTML=Object.entries(perKasir).sort((a,b)=>b[1].omzet-a[1].omzet).map(x=>'<div class="baris"><span>'+esc(x[0])+' <small class="kecil">('+x[1].jml+' transaksi)</small></span><b>'+rp(x[1].omzet)+"</b></div>").join("")||'<p class="kecil">Belum ada penjualan hari ini.</p>';
+  $("riwayat").innerHTML=trxHari.slice().reverse().map(t=>'<div class="baris"><div><b>'+t.no+'</b><br><small class="kecil">'+new Date(t.waktu).toLocaleTimeString("id-ID")+" • Kasir: "+esc(t.kasir||"Tidak tercatat")+" • "+t.items.reduce((a,i)=>a+i.qty,0)+' item'+(pemilik&&t.laba!=null?" • Laba "+rp(t.laba):"")+'</small></div><div style="text-align:right"><b>'+rp(t.total)+'</b><br><button class="btn-abu btn-kecil" onclick="lihatStruk(\''+t.no+'\')">Struk</button></div></div>').join("");
   $("riwayatKosong").style.display=trxHari.length?"none":"block";
   const belum=kasbon.filter(k=>k.sisa>0);
   $("totalPiutang").textContent=rp(belum.reduce((a,k)=>a+k.sisa,0));
@@ -474,12 +574,15 @@ function render(){
     (k.sisa>0?'<button class="btn-abu btn-kecil" onclick="cicilKasbon('+k.id+')">Cicilan</button> <button class="btn-wa btn-kecil" onclick="tagihWa('+k.id+')">Tagih WA</button> ':"")+
     '<button class="btn-merah btn-kecil" onclick="hapusKasbon('+k.id+')">Hapus</button></div></div>').join("");
   $("kasbonKosong").style.display=kasbon.length?"none":"block";
+  $("daftarKaryawan").innerHTML=karyawan.map(k=>'<div class="baris"><div><b>🧑‍💼 '+esc(k.nama)+'</b><br><small class="kecil">PIN: '+"•".repeat(String(k.pin).length)+'</small></div><div><button class="btn-abu btn-kecil" onclick="editKaryawan('+k.id+')">Edit</button> <button class="btn-merah btn-kecil" onclick="hapusKaryawan('+k.id+')">Hapus</button></div></div>').join("");
+  $("karyawanKosong").style.display=karyawan.length?"none":"block";
 }
 $("cari").addEventListener("input",render);
 $("diskon").addEventListener("input",render);
 $("bayar").addEventListener("input",render);
-$("pinInput").addEventListener("keydown",e=>{if(e.key==="Enter")cekPin();});
-terapkanAtur();terapkanMode();
+$("pinPemilik").addEventListener("keydown",e=>{if(e.key==="Enter")masukPemilik();});
+$("pinKaryawan").addEventListener("keydown",e=>{if(e.key==="Enter")masukKaryawan();});
+terapkanAtur();terapkanMode();tampilkanMasuk();
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}
 </script>
 </body>
