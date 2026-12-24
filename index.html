@@ -239,6 +239,11 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
   <div id="pembacaBarcode" style="display:none"></div>
   <video id="kamera" playsinline muted style="display:none"></video>
   <p class="kecil" id="statusScan" style="margin-top:8px">Arahkan kamera ke barcode…</p>
+  <p class="kecil" style="margin-top:4px">💡 Jauhkan sedikit dari barang, hindari pantulan cahaya di plastik kemasan, dan tahan HP diam sampai terbaca.</p>
+  <div class="duo" id="kontrolKamera" style="display:none;margin-top:10px">
+    <button class="btn-abu" id="btnSenter" style="display:none" onclick="toggleSenter()">🔦 Senter</button>
+    <button class="btn-abu" id="btnZoom" style="display:none" onclick="putarZoom()">🔍 Zoom</button>
+  </div>
   <button class="btn" id="btnKameraLagi" style="display:none;margin-top:10px" onclick="bukaScan(tujuanScan)">📷 Nyalakan Kamera Lagi</button>
   <label>Atau ketik kode manual</label>
   <div class="duo">
@@ -491,6 +496,58 @@ function lihatStruk(no){const t=trx.find(x=>x.no===no);$("teksStruk").textConten
    Cadangan: BarcodeDetector bawaan browser bila CDN gagal dimuat.
    Terakhir: ketik kode manual. */
 let tujuanScan="jual",streamKamera=null,scanJalan=false,pembacaHtml5=null,scanSibuk=false;
+let timerSaranScan=null,senterNyala=false,langkahZoom=[],indeksZoom=0;
+function mulaiTimerSaran(){
+  clearTimeout(timerSaranScan);
+  timerSaranScan=setTimeout(()=>{
+    if(!scanJalan)return;
+    $("statusScan").textContent="Belum terbaca juga? Jauhkan sedikit, miringkan barang agar tidak memantul cahaya, nyalakan 🔦 Senter bila ada, atau ketik kode manual di bawah.";
+  },8000);
+}
+function trackKameraAktif(){
+  if(streamKamera)return streamKamera.getVideoTracks()[0]||null;
+  const v=document.querySelector("#pembacaBarcode video");
+  if(v&&v.srcObject)return v.srcObject.getVideoTracks()[0]||null;
+  return null;
+}
+async function terapkanConstraintKamera(constraint){
+  if(pembacaHtml5&&pembacaHtml5.applyVideoConstraints){
+    try{await pembacaHtml5.applyVideoConstraints({advanced:[constraint]});return true;}catch(e){}
+  }
+  const track=trackKameraAktif();
+  if(track){try{await track.applyConstraints({advanced:[constraint]});return true;}catch(e){}}
+  return false;
+}
+function siapkanKontrolKamera(){
+  senterNyala=false;langkahZoom=[];indeksZoom=0;
+  $("btnSenter").textContent="🔦 Senter";$("btnZoom").textContent="🔍 Zoom";
+  let kap=null;
+  try{if(pembacaHtml5&&pembacaHtml5.getRunningTrackCapabilities)kap=pembacaHtml5.getRunningTrackCapabilities();}catch(e){}
+  if(!kap){const t=trackKameraAktif();try{kap=t&&t.getCapabilities?t.getCapabilities():null;}catch(e){}}
+  const adaSenter=!!(kap&&kap.torch);
+  const adaZoom=!!(kap&&kap.zoom&&kap.zoom.max>kap.zoom.min);
+  if(adaZoom){
+    const z=kap.zoom;
+    langkahZoom=[z.min,z.min+(z.max-z.min)/3,z.min+2*(z.max-z.min)/3,z.max]
+      .map(v=>Math.round(v*10)/10).filter((v,i,a)=>a.indexOf(v)===i);
+  }
+  $("btnSenter").style.display=adaSenter?"block":"none";
+  $("btnZoom").style.display=adaZoom?"block":"none";
+  $("kontrolKamera").style.display=(adaSenter||adaZoom)?"grid":"none";
+}
+async function toggleSenter(){
+  const target=!senterNyala;
+  if(await terapkanConstraintKamera({torch:target})){
+    senterNyala=target;
+    $("btnSenter").textContent=senterNyala?"🔦 Senter Nyala":"🔦 Senter";
+  }else $("statusScan").textContent="Senter tidak bisa dinyalakan di kamera ini. Coba pindah ke tempat lebih terang, atau ketik kode manual.";
+}
+async function putarZoom(){
+  if(!langkahZoom.length)return;
+  indeksZoom=(indeksZoom+1)%langkahZoom.length;
+  const z=langkahZoom[indeksZoom];
+  if(await terapkanConstraintKamera({zoom:z}))$("btnZoom").textContent="🔍 Zoom "+z+"x";
+}
 function inputKodeManual(){tujuanScan="jual";const kode=prompt("Ketik kode barcode produk:");if(kode)pakaiKode(kode);}
 let hasilProdukId=null,kodeHasilScan="",gambarHasilScan="";
 async function pakaiKode(kode){
@@ -600,7 +657,8 @@ function scanLagi(){
   bukaScan("jual");
 }
 async function hentikanKamera(){
-  scanJalan=false;
+  scanJalan=false;clearTimeout(timerSaranScan);senterNyala=false;
+  const kk=$("kontrolKamera");if(kk)kk.style.display="none";
   if(pembacaHtml5){
     const pembaca=pembacaHtml5;pembacaHtml5=null;
     try{await pembaca.stop();}catch(e){}
@@ -637,15 +695,22 @@ async function bukaScan(tujuan){
   if(window.Html5Qrcode){
     try{
       $("pembacaBarcode").style.display="block";$("kamera").style.display="none";
-      pembacaHtml5=new Html5Qrcode("pembacaBarcode",{verbose:false});
+      pembacaHtml5=new Html5Qrcode("pembacaBarcode",{verbose:false,
+        experimentalFeatures:{useBarCodeDetectorIfSupported:true}});
       const F=window.Html5QrcodeSupportedFormats;
-      const opsi={fps:10,qrbox:{width:260,height:160},aspectRatio:1.333};
+      const opsi={fps:20,aspectRatio:1.777,disableFlip:false,
+        experimentalFeatures:{useBarCodeDetectorIfSupported:true},
+        qrbox:function(lebarVideo,tinggiVideo){
+          return {width:Math.floor(lebarVideo*0.85),height:Math.floor(tinggiVideo*0.45)};
+        }};
       if(F)opsi.formatsToSupport=[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.QR_CODE];
-      await pembacaHtml5.start({facingMode:"environment"},opsi,
-        function(teks){if(scanJalan){scanJalan=false;pakaiKode(teks);}},
+      await pembacaHtml5.start(
+        {facingMode:"environment",width:{ideal:1920},height:{ideal:1080}},opsi,
+        function(teks){if(scanJalan){scanJalan=false;clearTimeout(timerSaranScan);pakaiKode(teks);}},
         function(){});
       scanJalan=true;
       $("statusScan").textContent="Arahkan kamera ke barcode…";
+      siapkanKontrolKamera();mulaiTimerSaran();
       return;
     }catch(e){
       const nama=(e&&e.name)||"",pesan=String((e&&e.message)||e||"");
@@ -661,9 +726,10 @@ async function bukaScan(tujuan){
   if("BarcodeDetector" in window){
     try{
       $("pembacaBarcode").style.display="none";$("kamera").style.display="block";
-      streamKamera=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+      streamKamera=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment",width:{ideal:1920},height:{ideal:1080}}});
       const video=$("kamera");video.srcObject=streamKamera;await video.play();
       $("statusScan").textContent="Arahkan kamera ke barcode…";
+      siapkanKontrolKamera();mulaiTimerSaran();
       const detektor=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
       scanJalan=true;
       const putaran=async()=>{
@@ -671,7 +737,7 @@ async function bukaScan(tujuan){
         try{
           if(video.readyState>=2){
             const hasil=await detektor.detect(video);
-            if(hasil.length){scanJalan=false;pakaiKode(hasil[0].rawValue);return;}
+            if(hasil.length){scanJalan=false;clearTimeout(timerSaranScan);pakaiKode(hasil[0].rawValue);return;}
           }
         }catch(e){}
         if(scanJalan)requestAnimationFrame(putaran);
