@@ -1,4 +1,4 @@
-const CACHE = "kasir-tokoh-v2";
+const CACHE = "kasir-tokoh-v3";
 const ASET = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
