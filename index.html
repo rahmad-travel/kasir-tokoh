@@ -72,6 +72,14 @@ pre.struk{white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-siz
 video#kamera{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
 #pembacaBarcode{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:220px}
 #pembacaBarcode video{width:100%!important;height:auto!important;display:block}
+.detail-barang{border:1.5px solid var(--garis);border-radius:16px;padding:14px;background:var(--cream)}
+.detail-barang .nama{font-size:20px;font-weight:800;color:var(--gelap);line-height:1.25}
+.detail-barang .harga-besar{font-size:28px;font-weight:800;color:var(--hijau2);margin:6px 0}
+.detail-barang img{width:100%;max-height:180px;object-fit:contain;border-radius:12px;background:#fff;margin-bottom:10px}
+.rincian{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.rincian div{background:#fff;border:1px solid var(--garis);border-radius:10px;padding:9px}
+.rincian small{display:block;color:var(--abu);font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px}
+.rincian b{font-size:15px}
 .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
 .badge.merah{background:#fdecea;color:var(--merah)}
 .badge.kuning{background:#fdf3e0;color:var(--kuning)}
@@ -238,6 +246,32 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
     <button class="btn" onclick="pakaiKode($('kodeManual').value)">Pakai Kode</button>
   </div>
   <button class="btn-abu" style="width:100%;margin-top:10px" onclick="tutupScan()">Tutup</button>
+</div></div>
+
+
+<div class="modal" id="modalHasilScan"><div class="isi">
+  <h2 style="margin-bottom:10px" id="judulHasilScan">Hasil Scan</h2>
+  <div id="isiHasilScan"></div>
+  <div id="formTambahCepat" style="display:none">
+    <p class="kecil" id="statusTambahCepat"></p>
+    <img id="qcGambar" alt="" style="display:none;width:100%;max-height:180px;object-fit:contain;border-radius:12px;background:#fff;margin-top:10px">
+    <label>Barcode</label><input id="qcBarcode" inputmode="numeric" readonly>
+    <label>Nama barang</label><input id="qcNama" placeholder="Nama barang">
+    <div class="duo">
+      <div><label>Harga jual / pcs (Rp)</label><input id="qcHarga" type="number" inputmode="numeric" placeholder="0"></div>
+      <div class="khusus-pemilik"><label>Harga modal / pcs (Rp)</label><input id="qcModal" type="number" inputmode="numeric" placeholder="0"></div>
+    </div>
+    <div class="duo">
+      <div><label>Stok awal (pcs)</label><input id="qcStok" type="number" inputmode="numeric" value="1"></div>
+      <div><label>Kategori</label><input id="qcKategori" placeholder="cth: Minuman"></div>
+    </div>
+    <button class="btn" style="margin-top:14px" onclick="simpanProdukCepat(true)">💾 Simpan &amp; Tambah ke Keranjang</button>
+    <button class="btn-abu" style="width:100%;margin-top:8px" onclick="simpanProdukCepat(false)">Simpan Produk Saja</button>
+  </div>
+  <div class="duo" style="margin-top:10px">
+    <button class="btn-abu" onclick="scanLagi()">📷 Scan Lagi</button>
+    <button class="btn-abu" onclick="tutupModal('modalHasilScan')">Tutup</button>
+  </div>
 </div></div>
 
 <div id="layarMasuk"><div class="kotak-masuk">
@@ -458,21 +492,112 @@ function lihatStruk(no){const t=trx.find(x=>x.no===no);$("teksStruk").textConten
    Terakhir: ketik kode manual. */
 let tujuanScan="jual",streamKamera=null,scanJalan=false,pembacaHtml5=null,scanSibuk=false;
 function inputKodeManual(){tujuanScan="jual";const kode=prompt("Ketik kode barcode produk:");if(kode)pakaiKode(kode);}
+let hasilProdukId=null,kodeHasilScan="",gambarHasilScan="";
 async function pakaiKode(kode){
   kode=String(kode||"").trim();if(!kode||scanSibuk)return;
   scanSibuk=true;
   try{
     if(tujuanScan==="produk"){$("pBarcode").value=kode;await tutupScan();alert("Barcode terisi: "+kode);return;}
     const p=produk.find(x=>x.barcode&&x.barcode===kode);
-    if(!p){
-      await hentikanKamera();
-      $("statusScan").textContent="Barcode "+kode+" belum terdaftar. Tambahkan dulu di tab Produk, atau scan barang lain.";
-      $("btnKameraLagi").style.display="block";
-      alert("Barcode "+kode+" belum terdaftar. Tambahkan dulu di tab Produk.");
-      return;
-    }
-    await tutupScan();tambah(p.id,"ecer");
+    await tutupScan();
+    if(p){tampilHasilScan(p);return;}
+    await tampilTambahCepat(kode);
   }finally{scanSibuk=false;}
+}
+function tampilHasilScan(p){
+  hasilProdukId=p.id;kodeHasilScan=p.barcode||"";
+  $("judulHasilScan").textContent="✅ Barang Ditemukan";
+  $("formTambahCepat").style.display="none";
+  const diKeranjang=pcsDiKeranjang(p.id);
+  const sisa=Math.max(0,p.stok-diKeranjang);
+  let tombol='<button class="btn" style="margin-top:14px" onclick="tambahDariHasil(\'ecer\')" '+(sisa<=0?"disabled":"")+">🛒 Tambah ke Keranjang — Ecer "+rp(p.harga)+"</button>";
+  if(p.satuanBesar)tombol+='<button class="btn-abu" style="width:100%;margin-top:8px" onclick="tambahDariHasil(\'besar\')" '+(sisa<p.satuanBesar.isi?"disabled":"")+">🛒 Tambah "+esc(p.satuanBesar.nama)+" ("+p.satuanBesar.isi+" pcs) — "+rp(p.satuanBesar.harga)+"</button>";
+  $("isiHasilScan").innerHTML=
+    '<div class="detail-barang">'+
+    (p.gambar?'<img src="'+esc(p.gambar)+'" alt="">':"")+
+    '<div class="nama">'+esc(p.nama)+"</div>"+
+    '<div class="harga-besar">'+rp(p.harga)+' <small style="font-size:14px;color:var(--abu)">/ pcs</small></div>'+
+    (diKeranjang?'<span class="badge hijau">Sudah di keranjang: '+diKeranjang+' pcs</span>':"")+
+    '<div class="rincian">'+
+    "<div><small>Stok tersisa</small><b>"+sisa+" pcs</b></div>"+
+    "<div><small>Kategori</small><b>"+esc(p.kategori||"Umum")+"</b></div>"+
+    "<div><small>Barcode</small><b>"+esc(p.barcode||"-")+"</b></div>"+
+    (p.satuanBesar?"<div><small>Harga "+esc(p.satuanBesar.nama)+"</small><b>"+rp(p.satuanBesar.harga)+" / "+p.satuanBesar.isi+" pcs</b></div>":"<div><small>Satuan besar</small><b>-</b></div>")+
+    (pemilik?"<div><small>Harga modal</small><b>"+rp(p.modal||0)+" / pcs</b></div>":"")+
+    (pemilik?"<div><small>Laba / pcs</small><b>"+rp(p.harga-(p.modal||0))+"</b></div>":"")+
+    "</div>"+tombol+"</div>";
+  $("modalHasilScan").classList.add("buka");
+}
+function tambahDariHasil(tipe){
+  const p=produk.find(x=>x.id==hasilProdukId);if(!p)return;
+  const sebelum=pcsDiKeranjang(p.id);
+  tambah(p.id,tipe);
+  if(pcsDiKeranjang(p.id)>sebelum)tampilHasilScan(p);
+}
+async function cariOpenFoodFacts(kode){
+  const kontrol=new AbortController();
+  const batas=setTimeout(()=>kontrol.abort(),7000);
+  try{
+    const res=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(kode)+".json?fields=product_name,product_name_id,brands,categories,categories_tags,image_front_small_url,image_url,quantity",{signal:kontrol.signal});
+    if(!res.ok)return null;
+    const data=await res.json();
+    if(!data||data.status!==1||!data.product)return null;
+    const pr=data.product;
+    let nama=(pr.product_name_id||pr.product_name||"").trim();
+    const merek=(pr.brands||"").split(",")[0].trim();
+    if(merek&&nama&&!nama.toLowerCase().includes(merek.toLowerCase()))nama=merek+" "+nama;
+    if(pr.quantity&&nama&&!nama.toLowerCase().includes(String(pr.quantity).toLowerCase()))nama+=" "+pr.quantity;
+    let kategori="";
+    if(Array.isArray(pr.categories_tags)){
+      const tag=pr.categories_tags.find(t=>t.startsWith("id:"))||pr.categories_tags[pr.categories_tags.length-1]||"";
+      kategori=tag.replace(/^[a-z]{2}:/,"").replace(/-/g," ").trim();
+      if(kategori)kategori=kategori.charAt(0).toUpperCase()+kategori.slice(1);
+    }
+    if(!kategori&&pr.categories)kategori=String(pr.categories).split(",")[0].trim();
+    return{nama,kategori,gambar:pr.image_front_small_url||pr.image_url||""};
+  }catch(e){return null;}
+  finally{clearTimeout(batas);}
+}
+async function tampilTambahCepat(kode){
+  hasilProdukId=null;kodeHasilScan=kode;gambarHasilScan="";
+  $("judulHasilScan").textContent="➕ Barang Baru";
+  $("isiHasilScan").innerHTML="";
+  $("formTambahCepat").style.display="block";
+  $("qcBarcode").value=kode;$("qcNama").value="";$("qcHarga").value="";
+  $("qcModal").value="";$("qcStok").value=1;$("qcKategori").value="";
+  $("qcGambar").style.display="none";$("qcGambar").removeAttribute("src");
+  $("statusTambahCepat").textContent="Barcode "+kode+" belum terdaftar. Mencari nama barang…";
+  $("modalHasilScan").classList.add("buka");
+  const info=await cariOpenFoodFacts(kode);
+  if(kodeHasilScan!==kode)return;
+  if(info&&info.nama){
+    $("qcNama").value=info.nama;
+    if(info.kategori)$("qcKategori").value=info.kategori;
+    if(info.gambar){gambarHasilScan=info.gambar;$("qcGambar").src=info.gambar;$("qcGambar").style.display="block";}
+    $("statusTambahCepat").textContent="Nama barang ketemu dari database Open Food Facts. Periksa nama, isi harga jual dan stok, lalu simpan.";
+  }else{
+    $("statusTambahCepat").textContent="Barcode "+kode+" belum terdaftar dan nama tidak ketemu di database (atau sedang offline). Isi nama, harga jual dan stok manual, lalu simpan.";
+  }
+  setTimeout(()=>{const el=$("qcNama").value?$("qcHarga"):$("qcNama");if(el)el.focus();},150);
+}
+function simpanProdukCepat(langsungKeranjang){
+  const nama=$("qcNama").value.trim(),harga=parseFloat($("qcHarga").value)||0;
+  const stok=parseInt($("qcStok").value)||0;
+  if(!nama){alert("Isi nama barang dulu.");$("qcNama").focus();return;}
+  if(harga<=0){alert("Isi harga jual dulu.");$("qcHarga").focus();return;}
+  if(langsungKeranjang&&stok<1){alert("Stok awal minimal 1 pcs untuk langsung masuk keranjang.");$("qcStok").focus();return;}
+  const sudahAda=produk.find(x=>x.barcode&&x.barcode===kodeHasilScan);
+  if(sudahAda){tampilHasilScan(sudahAda);return;}
+  const p={id:Date.now(),nama,harga,modal:pemilik?(parseFloat($("qcModal").value)||0):0,
+    stok:Math.max(0,stok),kategori:$("qcKategori").value.trim(),barcode:kodeHasilScan,
+    satuanBesar:null,gambar:gambarHasilScan||""};
+  produk.push(p);simpan();render();
+  if(langsungKeranjang){tambah(p.id,"ecer");tampilHasilScan(p);}
+  else tampilHasilScan(p);
+}
+function scanLagi(){
+  tutupModal("modalHasilScan");
+  bukaScan("jual");
 }
 async function hentikanKamera(){
   scanJalan=false;

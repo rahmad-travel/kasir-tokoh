@@ -1,4 +1,4 @@
-const CACHE = "kasir-tokoh-v3";
+const CACHE = "kasir-tokoh-v4";
 const ASET = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -15,6 +15,7 @@ self.addEventListener("activate", (e) => {
 
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
+  if (new URL(e.request.url).origin !== self.location.origin) return; // API luar (Open Food Facts) jangan di-cache
   e.respondWith(
     fetch(e.request)
       .then((res) => {
