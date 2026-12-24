@@ -301,7 +301,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 </div></div>
 <div id="cetak"></div>
 
-<script src="https://unpkg.com/html5-qrcode"></script>
+<script src="html5-qrcode.min.js"></script>
 <script>
 "use strict";
 const K={atur:"kasirtokoh_atur",produk:"kasirtokoh_produk",trx:"kasirtokoh_trx",kasbon:"kasirtokoh_kasbon",karyawan:"kasirtokoh_karyawan"};
@@ -502,8 +502,8 @@ function salinStruk(){navigator.clipboard.writeText($("teksStruk").textContent).
 function cetakStruk(){$("cetak").textContent=$("teksStruk").textContent;window.print();}
 function lihatStruk(no){const t=trx.find(x=>x.no===no);$("teksStruk").textContent=buatStruk(t);$("modalStruk").classList.add("buka");}
 /* SCAN BARCODE
-   Jalur utama: html5-qrcode (CDN) — jalan di Safari iPhone & Chrome Android.
-   Cadangan: BarcodeDetector bawaan browser bila CDN gagal dimuat.
+   Jalur utama: html5-qrcode (file lokal) — jalan di Safari iPhone & Chrome Android.
+   Cadangan: BarcodeDetector bawaan browser bila library gagal dimuat.
    Terakhir: ketik kode manual. */
 let tujuanScan="jual",streamKamera=null,scanJalan=false,pembacaHtml5=null,scanSibuk=false;
 let timerSaranScan=null,senterNyala=false,langkahZoom=[],indeksZoom=0;
@@ -806,7 +806,7 @@ async function bukaScan(tujuan){
     }catch(e){await hentikanKamera();tampilErrorKamera(e);return;}
   }
   $("pembacaBarcode").style.display="none";$("kamera").style.display="none";
-  $("statusScan").textContent="Pemindai barcode gagal dimuat (cek koneksi internet), lalu ketuk Nyalakan Kamera Lagi. Atau ketik kode manual di bawah.";
+  $("statusScan").textContent="Pemindai barcode gagal dimuat, ketuk Nyalakan Kamera Lagi. Atau ketik kode manual di bawah.";
   $("btnKameraLagi").style.display="block";
 }
 async function tutupScan(){
