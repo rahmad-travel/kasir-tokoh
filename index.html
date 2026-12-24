@@ -70,6 +70,8 @@ pre.struk{white-space:pre-wrap;font-family:ui-monospace,Menlo,monospace;font-siz
 .modal.buka{display:flex}
 .modal .isi{background:#fff;width:100%;max-width:560px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px}
 video#kamera{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
+#pembacaBarcode{width:100%;border-radius:14px;overflow:hidden;background:#000;min-height:220px}
+#pembacaBarcode video{width:100%!important;height:auto!important;display:block}
 .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700}
 .badge.merah{background:#fdecea;color:var(--merah)}
 .badge.kuning{background:#fdf3e0;color:var(--kuning)}
@@ -226,8 +228,10 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 
 <div class="modal" id="modalScan"><div class="isi">
   <h2 style="margin-bottom:10px">Scan Barcode</h2>
-  <video id="kamera" playsinline muted></video>
+  <div id="pembacaBarcode" style="display:none"></div>
+  <video id="kamera" playsinline muted style="display:none"></video>
   <p class="kecil" id="statusScan" style="margin-top:8px">Arahkan kamera ke barcode…</p>
+  <button class="btn" id="btnKameraLagi" style="display:none;margin-top:10px" onclick="bukaScan(tujuanScan)">📷 Nyalakan Kamera Lagi</button>
   <label>Atau ketik kode manual</label>
   <div class="duo">
     <input id="kodeManual" inputmode="numeric" placeholder="Kode barcode">
@@ -255,6 +259,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 </div></div>
 <div id="cetak"></div>
 
+<script src="https://unpkg.com/html5-qrcode"></script>
 <script>
 "use strict";
 const K={atur:"kasirtokoh_atur",produk:"kasirtokoh_produk",trx:"kasirtokoh_trx",kasbon:"kasirtokoh_kasbon",karyawan:"kasirtokoh_karyawan"};
@@ -447,44 +452,115 @@ function simpanTransaksi(){
 function salinStruk(){navigator.clipboard.writeText($("teksStruk").textContent).then(()=>alert("Struk tersalin, siap ditempel/dibagikan."));}
 function cetakStruk(){$("cetak").textContent=$("teksStruk").textContent;window.print();}
 function lihatStruk(no){const t=trx.find(x=>x.no===no);$("teksStruk").textContent=buatStruk(t);$("modalStruk").classList.add("buka");}
-/* SCAN BARCODE */
-let tujuanScan="jual",streamKamera=null,scanJalan=false;
+/* SCAN BARCODE
+   Jalur utama: html5-qrcode (CDN) — jalan di Safari iPhone & Chrome Android.
+   Cadangan: BarcodeDetector bawaan browser bila CDN gagal dimuat.
+   Terakhir: ketik kode manual. */
+let tujuanScan="jual",streamKamera=null,scanJalan=false,pembacaHtml5=null,scanSibuk=false;
 function inputKodeManual(){tujuanScan="jual";const kode=prompt("Ketik kode barcode produk:");if(kode)pakaiKode(kode);}
-function pakaiKode(kode){
-  kode=String(kode||"").trim();if(!kode)return;
-  if(tujuanScan==="produk"){$("pBarcode").value=kode;tutupScan();alert("Barcode terisi: "+kode);return;}
-  const p=produk.find(x=>x.barcode&&x.barcode===kode);
-  if(!p){alert("Barcode "+kode+" belum terdaftar. Tambahkan dulu di tab Produk.");return;}
-  tutupScan();tambah(p.id,"ecer");
+async function pakaiKode(kode){
+  kode=String(kode||"").trim();if(!kode||scanSibuk)return;
+  scanSibuk=true;
+  try{
+    if(tujuanScan==="produk"){$("pBarcode").value=kode;await tutupScan();alert("Barcode terisi: "+kode);return;}
+    const p=produk.find(x=>x.barcode&&x.barcode===kode);
+    if(!p){
+      await hentikanKamera();
+      $("statusScan").textContent="Barcode "+kode+" belum terdaftar. Tambahkan dulu di tab Produk, atau scan barang lain.";
+      $("btnKameraLagi").style.display="block";
+      alert("Barcode "+kode+" belum terdaftar. Tambahkan dulu di tab Produk.");
+      return;
+    }
+    await tutupScan();tambah(p.id,"ecer");
+  }finally{scanSibuk=false;}
+}
+async function hentikanKamera(){
+  scanJalan=false;
+  if(pembacaHtml5){
+    const pembaca=pembacaHtml5;pembacaHtml5=null;
+    try{await pembaca.stop();}catch(e){}
+    try{pembaca.clear();}catch(e){}
+  }
+  if(streamKamera){streamKamera.getTracks().forEach(t=>t.stop());streamKamera=null;}
+  const video=$("kamera");if(video)video.srcObject=null;
+}
+function tampilErrorKamera(e){
+  const nama=(e&&e.name)||"",pesan=String((e&&e.message)||e||"");
+  let teks;
+  if(nama==="NotAllowedError"||nama==="SecurityError"||/permission|denied|notallowed/i.test(pesan))
+    teks="Izin kamera ditolak. Izinkan akses Kamera untuk situs ini di pengaturan browser/HP, lalu ketuk Nyalakan Kamera Lagi. Atau ketik kode manual di bawah.";
+  else if(nama==="NotFoundError"||nama==="OverconstrainedError"||/notfound|no camera/i.test(pesan))
+    teks="Kamera tidak ditemukan di perangkat ini. Ketik kode manual di bawah.";
+  else if(nama==="NotReadableError"||/notreadable|trackstart|could not start/i.test(pesan))
+    teks="Kamera sedang dipakai aplikasi lain. Tutup aplikasi kamera lain, lalu ketuk Nyalakan Kamera Lagi.";
+  else
+    teks="Kamera tidak bisa dibuka. Ketuk Nyalakan Kamera Lagi, atau ketik kode manual di bawah.";
+  $("statusScan").textContent=teks;
+  $("btnKameraLagi").style.display="block";
 }
 async function bukaScan(tujuan){
-  tujuanScan=tujuan;$("kodeManual").value="";$("modalScan").classList.add("buka");
-  if(!("BarcodeDetector" in window)||!navigator.mediaDevices){
-    $("statusScan").textContent="Kamera scan tidak didukung browser ini. Ketik kode manual di bawah.";
+  tujuanScan=tujuan;scanSibuk=false;$("kodeManual").value="";
+  $("btnKameraLagi").style.display="none";
+  $("modalScan").classList.add("buka");
+  $("statusScan").textContent="Meminta izin kamera… Izinkan akses kamera bila ditanya browser.";
+  await hentikanKamera();
+  if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    $("statusScan").textContent="Kamera hanya bisa dibuka lewat alamat aman (https). Ketik kode manual di bawah.";
     return;
   }
-  try{
-    streamKamera=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
-    const video=$("kamera");video.srcObject=streamKamera;await video.play();
-    $("statusScan").textContent="Arahkan kamera ke barcode…";
-    const detektor=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
-    scanJalan=true;
-    const putaran=async()=>{
-      if(!scanJalan)return;
-      try{
-        const hasil=await detektor.detect(video);
-        if(hasil.length){pakaiKode(hasil[0].rawValue);return;}
-      }catch(e){}
-      requestAnimationFrame(putaran);
-    };
-    putaran();
-  }catch(e){
-    $("statusScan").textContent="Kamera tidak bisa dibuka (izin ditolak?). Ketik kode manual di bawah.";
+  /* Jalur utama: html5-qrcode */
+  if(window.Html5Qrcode){
+    try{
+      $("pembacaBarcode").style.display="block";$("kamera").style.display="none";
+      pembacaHtml5=new Html5Qrcode("pembacaBarcode",{verbose:false});
+      const F=window.Html5QrcodeSupportedFormats;
+      const opsi={fps:10,qrbox:{width:260,height:160},aspectRatio:1.333};
+      if(F)opsi.formatsToSupport=[F.EAN_13,F.EAN_8,F.UPC_A,F.UPC_E,F.CODE_128,F.CODE_39,F.QR_CODE];
+      await pembacaHtml5.start({facingMode:"environment"},opsi,
+        function(teks){if(scanJalan){scanJalan=false;pakaiKode(teks);}},
+        function(){});
+      scanJalan=true;
+      $("statusScan").textContent="Arahkan kamera ke barcode…";
+      return;
+    }catch(e){
+      const nama=(e&&e.name)||"",pesan=String((e&&e.message)||e||"");
+      try{if(pembacaHtml5)await pembacaHtml5.clear();}catch(_){}
+      pembacaHtml5=null;
+      if(nama==="NotAllowedError"||nama==="SecurityError"||/permission|denied|notallowed/i.test(pesan)){
+        tampilErrorKamera(e);return;
+      }
+      /* error lain: lanjut ke cadangan BarcodeDetector di bawah */
+    }
   }
+  /* Cadangan: BarcodeDetector bawaan browser */
+  if("BarcodeDetector" in window){
+    try{
+      $("pembacaBarcode").style.display="none";$("kamera").style.display="block";
+      streamKamera=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+      const video=$("kamera");video.srcObject=streamKamera;await video.play();
+      $("statusScan").textContent="Arahkan kamera ke barcode…";
+      const detektor=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+      scanJalan=true;
+      const putaran=async()=>{
+        if(!scanJalan)return;
+        try{
+          if(video.readyState>=2){
+            const hasil=await detektor.detect(video);
+            if(hasil.length){scanJalan=false;pakaiKode(hasil[0].rawValue);return;}
+          }
+        }catch(e){}
+        if(scanJalan)requestAnimationFrame(putaran);
+      };
+      putaran();
+      return;
+    }catch(e){await hentikanKamera();tampilErrorKamera(e);return;}
+  }
+  $("pembacaBarcode").style.display="none";$("kamera").style.display="none";
+  $("statusScan").textContent="Pemindai barcode gagal dimuat (cek koneksi internet), lalu ketuk Nyalakan Kamera Lagi. Atau ketik kode manual di bawah.";
+  $("btnKameraLagi").style.display="block";
 }
-function tutupScan(){
-  scanJalan=false;
-  if(streamKamera){streamKamera.getTracks().forEach(t=>t.stop());streamKamera=null;}
+async function tutupScan(){
+  await hentikanKamera();
   tutupModal("modalScan");
 }
 /* KASBON */
