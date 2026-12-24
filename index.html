@@ -142,6 +142,9 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
       <input id="pBarcode" inputmode="numeric" placeholder="cth: 8991234567890">
       <button class="btn-abu" onclick="bukaScan('produk')">📷 Scan</button>
     </div>
+    <p class="kecil" id="statusBarcodeProduk" style="display:none;margin-top:6px"></p>
+    <img id="pGambarPreview" alt="" style="display:none;width:100%;max-height:180px;object-fit:contain;border-radius:12px;background:#fff;margin-top:10px">
+    <input type="hidden" id="pGambar">
     <label>Satuan besar (boleh kosong) — cth: dus / renceng</label>
     <div class="duo">
       <input id="pSatuanNama" placeholder="Nama satuan: dus">
@@ -401,7 +404,7 @@ function simpanProduk(){
   if(!nama||harga<=0){alert("Isi nama produk dan harga jual dulu.");return;}
   const satNama=$("pSatuanNama").value.trim(),satIsi=parseInt($("pSatuanIsi").value)||0,satHarga=parseFloat($("pSatuanHarga").value)||0;
   const data={nama,harga,modal:parseFloat($("pModal").value)||0,stok:parseInt($("pStok").value)||0,
-    kategori:$("pKategori").value.trim(),barcode:$("pBarcode").value.trim(),
+    kategori:$("pKategori").value.trim(),barcode:$("pBarcode").value.trim(),gambar:$("pGambar").value.trim(),
     satuanBesar:(satNama&&satIsi>1&&satHarga>0)?{nama:satNama,isi:satIsi,harga:satHarga}:null};
   const id=$("pId").value;
   if(id){Object.assign(produk.find(x=>x.id==id),data);}
@@ -413,6 +416,8 @@ function editProduk(id){
   const p=produk.find(x=>x.id==id);
   $("pId").value=p.id;$("pNama").value=p.nama;$("pHarga").value=p.harga;$("pModal").value=p.modal||"";
   $("pStok").value=p.stok;$("pKategori").value=p.kategori||"";$("pBarcode").value=p.barcode||"";
+  $("pGambar").value=p.gambar||"";tampilFotoFormProduk(p.gambar||"");
+  kodeTerakhirDicariProduk=p.barcode||"";$("statusBarcodeProduk").style.display="none";
   $("pSatuanNama").value=p.satuanBesar?p.satuanBesar.nama:"";
   $("pSatuanIsi").value=p.satuanBesar?p.satuanBesar.isi:"";
   $("pSatuanHarga").value=p.satuanBesar?p.satuanBesar.harga:"";
@@ -420,7 +425,12 @@ function editProduk(id){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function hapusProduk(id){if(!hanyaPemilik())return;if(!confirm("Hapus produk ini?"))return;produk=produk.filter(x=>x.id!=id);delete keranjang[id+":ecer"];delete keranjang[id+":besar"];simpan();render();}
-function resetFormProduk(){["pId","pNama","pHarga","pModal","pStok","pKategori","pBarcode","pSatuanNama","pSatuanIsi","pSatuanHarga"].forEach(i=>$(i).value="");$("formProdukJudul").textContent="Tambah Produk";$("batalEdit").style.display="none";}
+function resetFormProduk(){["pId","pNama","pHarga","pModal","pStok","pKategori","pBarcode","pGambar","pSatuanNama","pSatuanIsi","pSatuanHarga"].forEach(i=>$(i).value="");tampilFotoFormProduk("");kodeTerakhirDicariProduk="";$("statusBarcodeProduk").style.display="none";$("formProdukJudul").textContent="Tambah Produk";$("batalEdit").style.display="none";}
+function tampilFotoFormProduk(url){
+  const img=$("pGambarPreview");
+  if(url){img.src=url;img.style.display="block";}
+  else{img.removeAttribute("src");img.style.display="none";}
+}
 /* STOK OPNAME */
 function simpanOpname(){
   if(!hanyaPemilik())return;
@@ -554,7 +564,7 @@ async function pakaiKode(kode){
   kode=String(kode||"").trim();if(!kode||scanSibuk)return;
   scanSibuk=true;
   try{
-    if(tujuanScan==="produk"){$("pBarcode").value=kode;await tutupScan();alert("Barcode terisi: "+kode);return;}
+    if(tujuanScan==="produk"){$("pBarcode").value=kode;await tutupScan();await lengkapiFormProdukDariBarcode(kode,true);return;}
     const p=produk.find(x=>x.barcode&&x.barcode===kode);
     await tutupScan();
     if(p){tampilHasilScan(p);return;}
@@ -591,19 +601,26 @@ function tambahDariHasil(tipe){
   tambah(p.id,tipe);
   if(pcsDiKeranjang(p.id)>sebelum)tampilHasilScan(p);
 }
-async function cariOpenFoodFacts(kode){
+const DATABASE_BARCODE=[
+  {nama:"Open Food Facts",host:"world.openfoodfacts.org",fields:"product_name,product_name_id,product_name_en,generic_name,brands,categories,categories_tags,image_front_small_url,image_url,quantity"},
+  // Instance Beauty/Products membalas 500 bila diminta field product_name_id/en, jadi field umum saja.
+  {nama:"Open Beauty Facts",host:"world.openbeautyfacts.org",fields:"product_name,brands,categories,categories_tags,image_front_small_url,image_url,quantity"},
+  {nama:"Open Products Facts",host:"world.openproductsfacts.org",fields:"product_name,brands,categories,categories_tags,image_front_small_url,image_url,quantity"}
+];
+async function cariSatuDatabaseBarcode(db,kode){
   const kontrol=new AbortController();
-  const batas=setTimeout(()=>kontrol.abort(),7000);
+  const batas=setTimeout(()=>kontrol.abort(),6000);
   try{
-    const res=await fetch("https://world.openfoodfacts.org/api/v2/product/"+encodeURIComponent(kode)+".json?fields=product_name,product_name_id,brands,categories,categories_tags,image_front_small_url,image_url,quantity",{signal:kontrol.signal});
+    const res=await fetch("https://"+db.host+"/api/v2/product/"+encodeURIComponent(kode)+".json?fields="+db.fields,{signal:kontrol.signal});
     if(!res.ok)return null;
     const data=await res.json();
     if(!data||data.status!==1||!data.product)return null;
     const pr=data.product;
-    let nama=(pr.product_name_id||pr.product_name||"").trim();
+    let nama=(pr.product_name_id||pr.product_name||pr.product_name_en||pr.generic_name||"").trim();
+    if(!nama)return null;
     const merek=(pr.brands||"").split(",")[0].trim();
-    if(merek&&nama&&!nama.toLowerCase().includes(merek.toLowerCase()))nama=merek+" "+nama;
-    if(pr.quantity&&nama&&!nama.toLowerCase().includes(String(pr.quantity).toLowerCase()))nama+=" "+pr.quantity;
+    if(merek&&!nama.toLowerCase().includes(merek.toLowerCase()))nama=merek+" "+nama;
+    if(pr.quantity&&!nama.toLowerCase().includes(String(pr.quantity).toLowerCase()))nama+=" "+pr.quantity;
     let kategori="";
     if(Array.isArray(pr.categories_tags)){
       const tag=pr.categories_tags.find(t=>t.startsWith("id:"))||pr.categories_tags[pr.categories_tags.length-1]||"";
@@ -611,9 +628,51 @@ async function cariOpenFoodFacts(kode){
       if(kategori)kategori=kategori.charAt(0).toUpperCase()+kategori.slice(1);
     }
     if(!kategori&&pr.categories)kategori=String(pr.categories).split(",")[0].trim();
-    return{nama,kategori,gambar:pr.image_front_small_url||pr.image_url||""};
+    return{nama,kategori,gambar:pr.image_front_small_url||pr.image_url||"",sumber:db.nama};
   }catch(e){return null;}
   finally{clearTimeout(batas);}
+}
+async function cariDatabasePublik(kode){
+  for(const db of DATABASE_BARCODE){
+    const info=await cariSatuDatabaseBarcode(db,kode);
+    if(info&&info.nama)return info;
+  }
+  return null;
+}
+let kodeTerakhirDicariProduk="";
+async function lengkapiFormProdukDariBarcode(kode,paksa){
+  kode=String(kode||"").trim();
+  const status=$("statusBarcodeProduk");
+  if(kode.length<8){status.style.display="none";return;}
+  if(!paksa&&kode===kodeTerakhirDicariProduk)return;
+  kodeTerakhirDicariProduk=kode;
+  const idEdit=$("pId").value;
+  const sudahAda=produk.find(x=>x.barcode&&x.barcode===kode&&String(x.id)!==String(idEdit));
+  if(sudahAda){
+    if(!$("pNama").value.trim())$("pNama").value=sudahAda.nama;
+    if(!$("pKategori").value.trim())$("pKategori").value=sudahAda.kategori||"";
+    if(sudahAda.gambar){$("pGambar").value=sudahAda.gambar;tampilFotoFormProduk(sudahAda.gambar);}
+    status.textContent="Barcode ini sudah terdaftar sebagai \u201C"+sudahAda.nama+"\u201D (stok "+sudahAda.stok+" pcs, harga "+rp(sudahAda.harga)+"). Scan berikutnya langsung keluar lengkap.";
+    status.style.display="block";
+    setTimeout(()=>$("pHarga").focus(),100);
+    return;
+  }
+  status.textContent="Mencari nama barang...";
+  status.style.display="block";
+  const info=await cariDatabasePublik(kode);
+  if($("pBarcode").value.trim()!==kode)return; // barcode sudah diganti saat mencari
+  if(info&&info.nama){
+    if(!$("pNama").value.trim())$("pNama").value=info.nama;
+    if(info.kategori&&!$("pKategori").value.trim())$("pKategori").value=info.kategori;
+    if(info.gambar){$("pGambar").value=info.gambar;tampilFotoFormProduk(info.gambar);}
+    status.textContent="Nama barang ketemu dari database "+info.sumber+". Harga jual, modal, dan stok isi sendiri sesuai toko, lalu simpan.";
+    status.style.display="block";
+    setTimeout(()=>{const el=$("pHarga");el.focus();if(el.select)el.select();},100);
+  }else{
+    status.textContent="Nama barang tidak ada di database publik (atau sedang offline). Isi nama sekali saja, lalu simpan \u2014 berikutnya scan langsung keluar lengkap.";
+    status.style.display="block";
+    if(!$("pNama").value.trim())setTimeout(()=>$("pNama").focus(),100);
+  }
 }
 async function tampilTambahCepat(kode){
   hasilProdukId=null;kodeHasilScan=kode;gambarHasilScan="";
@@ -625,15 +684,15 @@ async function tampilTambahCepat(kode){
   $("qcGambar").style.display="none";$("qcGambar").removeAttribute("src");
   $("statusTambahCepat").textContent="Barcode "+kode+" belum terdaftar. Mencari nama barang…";
   $("modalHasilScan").classList.add("buka");
-  const info=await cariOpenFoodFacts(kode);
+  const info=await cariDatabasePublik(kode);
   if(kodeHasilScan!==kode)return;
   if(info&&info.nama){
     $("qcNama").value=info.nama;
     if(info.kategori)$("qcKategori").value=info.kategori;
     if(info.gambar){gambarHasilScan=info.gambar;$("qcGambar").src=info.gambar;$("qcGambar").style.display="block";}
-    $("statusTambahCepat").textContent="Nama barang ketemu dari database Open Food Facts. Periksa nama, isi harga jual dan stok, lalu simpan.";
+    $("statusTambahCepat").textContent="Nama barang ketemu dari database "+info.sumber+". Periksa nama, isi harga jual dan stok, lalu simpan.";
   }else{
-    $("statusTambahCepat").textContent="Barcode "+kode+" belum terdaftar dan nama tidak ketemu di database (atau sedang offline). Isi nama, harga jual dan stok manual, lalu simpan.";
+    $("statusTambahCepat").textContent="Barcode "+kode+" belum terdaftar dan nama tidak ada di database publik (atau sedang offline). Isi nama sekali saja, lalu simpan \u2014 berikutnya scan langsung keluar lengkap.";
   }
   setTimeout(()=>{const el=$("qcNama").value?$("qcHarga"):$("qcNama");if(el)el.focus();},150);
 }
@@ -844,6 +903,16 @@ function render(){
   $("daftarKaryawan").innerHTML=karyawan.map(k=>'<div class="baris"><div><b>🧑‍💼 '+esc(k.nama)+'</b><br><small class="kecil">PIN: '+"•".repeat(String(k.pin).length)+'</small></div><div><button class="btn-abu btn-kecil" onclick="editKaryawan('+k.id+')">Edit</button> <button class="btn-merah btn-kecil" onclick="hapusKaryawan('+k.id+')">Hapus</button></div></div>').join("");
   $("karyawanKosong").style.display=karyawan.length?"none":"block";
 }
+$("pBarcode").addEventListener("blur",e=>lengkapiFormProdukDariBarcode(e.target.value,false));
+$("pBarcode").addEventListener("keydown",e=>{
+  if(e.key==="Enter"){e.preventDefault();lengkapiFormProdukDariBarcode(e.target.value,true);}
+});
+$("pBarcode").addEventListener("input",e=>{
+  if(e.target.value.trim()!==kodeTerakhirDicariProduk){
+    $("pGambar").value="";tampilFotoFormProduk("");
+    $("statusBarcodeProduk").style.display="none";
+  }
+});
 $("cari").addEventListener("input",render);
 $("diskon").addEventListener("input",render);
 $("bayar").addEventListener("input",render);
