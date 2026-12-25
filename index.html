@@ -92,7 +92,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 </head>
 <body class="mode-kasir belum-masuk">
 <header>
-  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p></div>
+  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p><p style="font-size:11px;opacity:.65;margin-top:1px">Versi 8</p></div>
   <div><div id="infoPengguna">Belum masuk</div><button id="btnKeluar" onclick="keluar()">Keluar / Ganti Pengguna</button></div>
 </header>
 <main>
@@ -298,10 +298,11 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
   <input id="pinKaryawan" type="password" inputmode="numeric" maxlength="8" placeholder="PIN karyawan" style="text-align:center;font-size:20px;letter-spacing:5px">
   <button class="btn" style="margin-top:10px" onclick="masukKaryawan()">Masuk sebagai Karyawan</button>
   <p class="kecil" style="text-align:center;margin-top:14px">PIN awal pemilik: <b>1234</b> — segera ganti di Pengaturan.</p>
+  <p class="kecil" style="text-align:center;margin-top:8px;opacity:.75">Versi 8</p>
 </div></div>
 <div id="cetak"></div>
 
-<script src="html5-qrcode.min.js"></script>
+<script src="html5-qrcode.min.js?v=8"></script>
 <script>
 "use strict";
 const K={atur:"kasirtokoh_atur",produk:"kasirtokoh_produk",trx:"kasirtokoh_trx",kasbon:"kasirtokoh_kasbon",karyawan:"kasirtokoh_karyawan"};
@@ -740,6 +741,19 @@ function tampilErrorKamera(e){
   $("statusScan").textContent=teks;
   $("btnKameraLagi").style.display="block";
 }
+let janjiMuatPemindai=null;
+function muatPemindaiSekali(){
+  if(window.Html5Qrcode)return Promise.resolve(true);
+  if(janjiMuatPemindai)return janjiMuatPemindai;
+  janjiMuatPemindai=new Promise(function(resolve){
+    const s=document.createElement("script");
+    s.src="html5-qrcode.min.js?v=8&t="+Date.now();
+    s.onload=function(){resolve(!!window.Html5Qrcode);};
+    s.onerror=function(){janjiMuatPemindai=null;resolve(false);};
+    document.head.appendChild(s);
+  });
+  return janjiMuatPemindai;
+}
 async function bukaScan(tujuan){
   tujuanScan=tujuan;scanSibuk=false;$("kodeManual").value="";
   $("btnKameraLagi").style.display="none";
@@ -749,6 +763,12 @@ async function bukaScan(tujuan){
   if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
     $("statusScan").textContent="Kamera hanya bisa dibuka lewat alamat aman (https). Ketik kode manual di bawah.";
     return;
+  }
+  /* Library belum termuat (mis. cache lama): muat ulang dinamis sekali */
+  if(!window.Html5Qrcode){
+    $("statusScan").textContent="Memuat pemindai barcode…";
+    await muatPemindaiSekali();
+    if(!$("modalScan").classList.contains("buka"))return;
   }
   /* Jalur utama: html5-qrcode */
   if(window.Html5Qrcode){
