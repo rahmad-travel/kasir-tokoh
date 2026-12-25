@@ -92,7 +92,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 </head>
 <body class="mode-kasir belum-masuk">
 <header>
-  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p><p style="font-size:11px;opacity:.65;margin-top:1px">Versi 8</p></div>
+  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p><p style="font-size:11px;opacity:.65;margin-top:1px">Versi 9</p></div>
   <div><div id="infoPengguna">Belum masuk</div><button id="btnKeluar" onclick="keluar()">Keluar / Ganti Pengguna</button></div>
 </header>
 <main>
@@ -206,6 +206,13 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
     <button class="btn" style="margin-top:14px" onclick="simpanPengaturan()">Simpan Pengaturan</button>
     <p class="kecil" style="margin-top:10px">Semua data tersimpan di HP ini, gratis tanpa server. Scan barcode memakai kamera HP; barang tanpa barcode dipilih manual dari daftar produk.</p>
   </div>
+  <div class="card khusus-pemilik"><h2>💾 Cadangan Data</h2>
+    <p class="kecil">Data kasir (produk, stok, transaksi, kasbon, karyawan) hanya tersimpan di HP ini. Unduh cadangan secara berkala dan simpan filenya di tempat aman — kalau HP hilang, ganti HP, atau data browser terhapus, data bisa dipulihkan dari file ini. File cadangan berisi PIN, jadi jangan dibagikan ke orang lain.</p>
+    <button class="btn" style="margin-top:14px" onclick="unduhCadangan()">⬇️ Unduh Cadangan Data</button>
+    <label style="margin-top:16px">Pulihkan dari file cadangan (mengganti data yang ada sekarang)</label>
+    <input type="file" id="fileCadangan" accept=".json,application/json" onchange="pulihkanCadangan(this)">
+    <p class="kecil" id="cadanganTerakhir" style="margin-top:8px"></p>
+  </div>
   <div class="card khusus-pemilik"><h2>👥 Akun Karyawan</h2>
     <p class="kecil">Karyawan hanya bisa memakai kasir dan melihat produk/stok. Setiap transaksi tercatat atas nama karyawan yang melayani.</p>
     <input type="hidden" id="karId">
@@ -298,7 +305,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
   <input id="pinKaryawan" type="password" inputmode="numeric" maxlength="8" placeholder="PIN karyawan" style="text-align:center;font-size:20px;letter-spacing:5px">
   <button class="btn" style="margin-top:10px" onclick="masukKaryawan()">Masuk sebagai Karyawan</button>
   <p class="kecil" style="text-align:center;margin-top:14px">PIN awal pemilik: <b>1234</b> — segera ganti di Pengaturan.</p>
-  <p class="kecil" style="text-align:center;margin-top:8px;opacity:.75">Versi 8</p>
+  <p class="kecil" style="text-align:center;margin-top:8px;opacity:.75">Versi 9</p>
 </div></div>
 <div id="cetak"></div>
 
@@ -938,7 +945,37 @@ $("diskon").addEventListener("input",render);
 $("bayar").addEventListener("input",render);
 $("pinPemilik").addEventListener("keydown",e=>{if(e.key==="Enter")masukPemilik();});
 $("pinKaryawan").addEventListener("keydown",e=>{if(e.key==="Enter")masukKaryawan();});
-terapkanAtur();terapkanMode();tampilkanMasuk();
+/* ===== Cadangan & pulihkan data ===== */
+function tampilCadanganTerakhir(){const el=$("cadanganTerakhir");if(!el)return;const t=localStorage.getItem("kasirtokoh_cadangan_terakhir");el.textContent=t?"Cadangan terakhir diunduh: "+t:"Belum pernah mengunduh cadangan dari HP ini.";}
+async function unduhCadangan(){
+  const data={app:"KASIR TOKOH",versiCadangan:1,tanggal:new Date().toISOString(),atur:atur,produk:produk,trx:trx,kasbon:kasbon,karyawan:karyawan};
+  const teks=JSON.stringify(data,null,2);
+  const nama="kasir-tokoh-cadangan-"+new Date().toISOString().slice(0,10)+".json";
+  const berkas=new File([teks],nama,{type:"application/json"});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[berkas]})){await navigator.share({files:[berkas],title:"Cadangan KASIR TOKOH"});}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(berkas);a.download=nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);}
+    localStorage.setItem("kasirtokoh_cadangan_terakhir",new Date().toLocaleString("id-ID"));tampilCadanganTerakhir();
+    alert("Cadangan dibuat: "+produk.length+" produk, "+trx.length+" transaksi, "+kasbon.length+" kasbon, "+karyawan.length+" karyawan. Simpan filenya di tempat aman ya.");
+  }catch(e){if(e&&e.name!=="AbortError")alert("Gagal membuat cadangan: "+e.message);}
+}
+function pulihkanCadangan(input){
+  const berkas=input.files&&input.files[0];input.value="";if(!berkas)return;
+  const pembaca=new FileReader();
+  pembaca.onload=function(){
+    let data;try{data=JSON.parse(pembaca.result);}catch(e){alert("File ini bukan cadangan KASIR TOKOH yang valid.");return;}
+    if(!data||data.app!=="KASIR TOKOH"||!Array.isArray(data.produk)||!Array.isArray(data.trx)||!Array.isArray(data.kasbon)||!Array.isArray(data.karyawan)||typeof data.atur!=="object"||data.atur===null){alert("File ini bukan cadangan KASIR TOKOH yang valid.");return;}
+    const tgl=data.tanggal?new Date(data.tanggal).toLocaleString("id-ID"):"tidak diketahui";
+    if(!confirm("Pulihkan cadangan tanggal "+tgl+"?\n\nIsinya: "+data.produk.length+" produk, "+data.trx.length+" transaksi, "+data.kasbon.length+" kasbon, "+data.karyawan.length+" karyawan.\n\nData yang ada di HP ini sekarang akan DIGANTI seluruhnya."))return;
+    atur={nama:data.atur.nama||"KASIR TOKOH",alamat:data.atur.alamat||"",wa:data.atur.wa||"",pin:data.atur.pin||"1234"};
+    produk=data.produk;trx=data.trx;kasbon=data.kasbon;karyawan=data.karyawan;
+    simpan();terapkanAtur();render();
+    alert("Data berhasil dipulihkan dari cadangan. Masuk kembali memakai PIN pemilik dari cadangan itu bila PIN-nya berbeda.");
+  };
+  pembaca.onerror=function(){alert("File cadangan gagal dibaca.");};
+  pembaca.readAsText(berkas);
+}
+terapkanAtur();terapkanMode();tampilkanMasuk();tampilCadanganTerakhir();
 if("serviceWorker" in navigator){
   // Paksa update: bila versi baru mengambil alih, muat ulang sekali agar
   // tampilan lama dari cache (mis. pesan scan lama) tidak tertinggal.
