@@ -1,5 +1,5 @@
-const CACHE = "kasir-tokoh-v9";
-const ASET = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./html5-qrcode.min.js?v=8"];
+const CACHE = "kasir-tokoh-v10";
+const ASET = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./html5-qrcode.min.js?v=8", "./katalog-produk.json?v=10"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASET)).then(() => self.skipWaiting()));

@@ -92,7 +92,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
 </head>
 <body class="mode-kasir belum-masuk">
 <header>
-  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p><p style="font-size:11px;opacity:.65;margin-top:1px">Versi 9</p></div>
+  <div><h1 id="judulToko">KASIR TOKOH</h1><p id="subToko">Aplikasi kasir gratis</p><p style="font-size:11px;opacity:.65;margin-top:1px">Versi 10</p></div>
   <div><div id="infoPengguna">Belum masuk</div><button id="btnKeluar" onclick="keluar()">Keluar / Ganti Pengguna</button></div>
 </header>
 <main>
@@ -305,7 +305,7 @@ body.belum-masuk header,body.belum-masuk main,body.belum-masuk nav{visibility:hi
   <input id="pinKaryawan" type="password" inputmode="numeric" maxlength="8" placeholder="PIN karyawan" style="text-align:center;font-size:20px;letter-spacing:5px">
   <button class="btn" style="margin-top:10px" onclick="masukKaryawan()">Masuk sebagai Karyawan</button>
   <p class="kecil" style="text-align:center;margin-top:14px">PIN awal pemilik: <b>1234</b> — segera ganti di Pengaturan.</p>
-  <p class="kecil" style="text-align:center;margin-top:8px;opacity:.75">Versi 9</p>
+  <p class="kecil" style="text-align:center;margin-top:8px;opacity:.75">Versi 10</p>
 </div></div>
 <div id="cetak"></div>
 
@@ -640,7 +640,25 @@ async function cariSatuDatabaseBarcode(db,kode){
   }catch(e){return null;}
   finally{clearTimeout(batas);}
 }
+let katalogOffline=null,katalogOfflinePromise=null;
+async function cariKatalogOffline(kode){
+  try{
+    if(!katalogOffline){
+      if(!katalogOfflinePromise)katalogOfflinePromise=fetch("katalog-produk.json?v=10").then(r=>r.ok?r.json():null).catch(()=>null);
+      const data=await katalogOfflinePromise;
+      katalogOffline=new Map(((data&&data.items)||[]).map(x=>[String(x[0]),x]));
+    }
+    const x=katalogOffline.get(String(kode))||katalogOffline.get(String(kode).replace(/^0+/,""));
+    if(!x)return null;
+    let nama=String(x[1]||"").trim();const merek=String(x[2]||"").trim();const ukuran=String(x[3]||"").trim();
+    if(merek&&!nama.toLowerCase().includes(merek.toLowerCase()))nama=merek+" "+nama;
+    if(ukuran&&!nama.toLowerCase().includes(ukuran.toLowerCase()))nama+=" "+ukuran;
+    return nama?{nama,kategori:"",gambar:x[4]||"",sumber:"katalog offline ProdukPOS"}:null;
+  }catch(e){return null;}
+}
 async function cariDatabasePublik(kode){
+  const offline=await cariKatalogOffline(kode);
+  if(offline)return offline;
   for(const db of DATABASE_BARCODE){
     const info=await cariSatuDatabaseBarcode(db,kode);
     if(info&&info.nama)return info;
